@@ -4,6 +4,8 @@ By DataNest Tools, the developer of [PriceGuard on Apify](https://apify.com/agre
 
 ## Start here
 
+**No Python?** [Match supplier IDs to store SKUs in Excel](#match-supplier-skus-to-shopify-variants-in-excel-365) before running a comparison.
+
 [Open the live demo](https://apify.com/agreeable_wobbegong/priceguard-supplier-csv-checker) and inspect the prefilled example, or [download example.py](./example.py) and preview the request locally with Python 3.9+. No extra packages required.
 
 ~~~sh
@@ -21,6 +23,29 @@ Offline mode prints sample inputs and illustrative expectations, or file lengths
 | 005 | $25 | $26 | $36 | +4% | 30.56% → 27.78% |
 
 A 10% cost-change threshold misses this item. A 30% margin floor catches it. The minimum retail price rounded up to cents is $37.15. This excludes shipping, fees and taxes. Review suggestions before editing any prices.
+
+## Match supplier SKUs to Shopify variants in Excel 365
+
+**Before paying for a run**, check that both lists use the same IDs. If your vendor calls an item V-42 and your store calls it 005, comparing the raw lists can turn one price change into a missing item and a new item. This local worksheet needs no API key or store access.
+
+1. Import via Data → From Text/CSV → Transform Data. Set both SKU columns to **Text** before Excel converts 005 to 5. Use a separate workbook per supplier and currency. Work on copies.
+2. Create a sheet named Map with supplier ID in A, store variant SKU in B and current retail in C. Verify each pairing against your catalog. Never guess from a product title. Use one row per variant.
+3. In a sheet named New, put supplier ID in A and new unit cost in B. In C2 enter the formula below and fill down. It requires exactly one case-sensitive match. Expand all ranges if you have more than 999 rows.
+
+~~~text
+=IF(OR(A2="",SUMPRODUCT(--EXACT(A2,Map!$A$2:$A$1000))<>1),"REVIEW",XLOOKUP(TRUE,EXACT(A2,Map!$A$2:$A$1000),Map!$B$2:$B$1000))
+~~~
+
+4. In D2 check for duplicate output SKUs and pull retail. Fill down. Stop on REVIEW, blank or invalid IDs, errors or nonpositive retail. Resolve conflicts before export.
+
+~~~text
+=IF(OR(C2="REVIEW",C2="",SUMPRODUCT(--EXACT(C2,$C$2:$C$1000))<>1),"REVIEW",XLOOKUP(TRUE,EXACT(A2,Map!$A$2:$A$1000),Map!$C$2:$C$1000))
+~~~
+
+**Test it locally.** Map V-42 to 005 at retail 36. Enter V-42 and 26 in New. Expect 005 and 36. Duplicate V-42 in Map and expect REVIEW. Remove the duplicate before continuing.
+
+5. Copy values into a clean sheet in this order: C, B, currency code, D. Use the header `sku,price,currency,retail`. For the previous approved costs use store SKUs too, without retail. Inspect both CSVs in a text editor. Confirm leading zeros, decimal points and comma separators. A partial vendor update is not a full catalog: restrict both lists to the same intended scope before interpreting missing items.
+6. [Compare the two lists in PriceGuard](https://apify.com/agreeable_wobbegong/priceguard-supplier-csv-checker). Only submit the required columns and only if authorized. Review the report before importing anything. Supplier quotes are not inventory valuation or FIFO costs. This workflow does not change Shopify.
 
 ## Try one SKU from a terminal
 
